@@ -1,0 +1,152 @@
+{
+  "name": "Competitor Shopify/WooCommerce changes to Slack (Apify Shopify & WooCommerce Store Monitor)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "7a2e4b10-0001-4c5d-8e01-000000000001",
+      "name": "Every day at 8:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/duongtuanvu1111~shopify-store-monitor/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n  \"stores\": [\n    \"https://www.allbirds.com\",\n    \"brooklinen.com\"\n  ],\n  \"mode\": \"changes\",\n  \"changeTypes\": [\n    \"new\",\n    \"price_drop\",\n    \"back_in_stock\"\n  ],\n  \"maxProductsPerStore\": 0,\n  \"outputLevel\": \"product\"\n}",
+        "options": {
+          "timeout": 310000
+        }
+      },
+      "id": "7a2e4b10-0002-4c5d-8e01-000000000002",
+      "name": "Run Shopify Store Monitor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        240,
+        0
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Apify API token (Header Auth: Authorization = Bearer <token>)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "7a2e4b10-0003-4c5d-8e01-0000000000c1",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ok",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7a2e4b10-0003-4c5d-8e01-000000000003",
+      "name": "Change row (not error)?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        480,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "#competitor-prices",
+          "mode": "name"
+        },
+        "text": "=*{{ $json.changeType }}*: {{ $json.title }} ({{ $json.store }})\n{{ $json.previousPrice ?? '-' }} -> {{ $json.price }} {{ $json.currency ?? '' }}\n{{ $json.url }}",
+        "otherOptions": {}
+      },
+      "id": "7a2e4b10-0004-4c5d-8e01-000000000004",
+      "name": "Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        -100
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "REPLACE_WITH_YOUR_CREDENTIAL_ID",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every day at 8:00": {
+      "main": [
+        [
+          {
+            "node": "Run Shopify Store Monitor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Shopify Store Monitor": {
+      "main": [
+        [
+          {
+            "node": "Change row (not error)?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Change row (not error)?": {
+      "main": [
+        [
+          {
+            "node": "Slack",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
